@@ -1,0 +1,45 @@
+# ============================================================
+# Enterprise AI Assistant - Docker Compose
+# ============================================================
+version: "3.9"
+
+services:
+  # --- PostgreSQL with pgvector ---
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: assistant-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-assistant_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-assistant_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-enterprise_assistant}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-assistant_user}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --- FastAPI Application ---
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: assistant-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./sample_docs:/app/sample_docs:ro
+
+volumes:
+  pgdata:
+    driver: local
